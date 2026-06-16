@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Dashboard</title>
+    <meta name="description" content="Browse, search, and share Google Cloud BigQuery release notes. Customize and tweet updates instantly.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Toast Notification Container -->
+        <div id="toast-container" class="toast-container"></div>
+
+        <!-- Sidebar / Navigation -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-logo">
+                    <i data-lucide="database" class="logo-icon"></i>
+                    <span class="logo-dot"></span>
+                </div>
+                <div class="brand-info">
+                    <h2>BQ Pulse</h2>
+                    <p>BigQuery Releases</p>
+                </div>
+            </div>
+
+            <nav class="nav-menu">
+                <a href="#" class="nav-item active" id="nav-all">
+                    <i data-lucide="layout-grid"></i>
+                    <span>All Updates</span>
+                </a>
+                <a href="#" class="nav-item" id="nav-features">
+                    <i data-lucide="sparkles"></i>
+                    <span>Features</span>
+                </a>
+                <a href="#" class="nav-item" id="nav-changes">
+                    <i data-lucide="refresh-cw"></i>
+                    <span>Changes</span>
+                </a>
+                <a href="#" class="nav-item" id="nav-issues">
+                    <i data-lucide="alert-circle"></i>
+                    <span>Issues</span>
+                </a>
+                <a href="#" class="nav-item" id="nav-deprecations">
+                    <i data-lucide="trash-2"></i>
+                    <span>Deprecations</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="theme-toggle-container">
+                    <span>Dark Mode</span>
+                    <button id="theme-toggle" class="theme-toggle-btn" aria-label="Toggle Theme">
+                        <span class="toggle-slider"></span>
+                    </button>
+                </div>
+                <div class="cache-status" id="cache-time-display">
+                    Last updated: Just now
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header Section -->
+            <header class="app-header">
+                <div class="header-title-area">
+                    <h1>BigQuery Release Notes</h1>
+                    <p class="subtitle">Stay updated with the latest features, deprecations, and fixes in Google Cloud BigQuery.</p>
+                </div>
+                
+                <div class="header-actions">
+                    <button id="refresh-btn" class="btn btn-primary" aria-label="Refresh release notes">
+                        <i data-lucide="rotate-cw" class="icon-refresh"></i>
+                        <span>Refresh Notes</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Search and Filter Bar -->
+            <section class="toolbar" aria-label="Search and filters">
+                <div class="search-box">
+                    <i data-lucide="search" class="search-icon"></i>
+                    <input type="text" id="search-input" placeholder="Search updates, keywords, SQL functions..." aria-label="Search updates">
+                    <button id="clear-search-btn" class="clear-search-btn" aria-label="Clear search" style="display: none;">
+                        <i data-lucide="x"></i>
+                    </button>
+                </div>
+
+                <div class="filter-group">
+                    <label for="sort-select">Sort By</label>
+                    <select id="sort-select" class="form-select" aria-label="Sort updates">
+                        <option value="newest">Newest First</option>
+                        <option value="oldest">Oldest First</option>
+                    </select>
+                </div>
+            </section>
+
+            <!-- Dashboard Grid Layout -->
+            <div class="dashboard-grid">
+                <!-- Updates Column -->
+                <section class="updates-panel" aria-label="Release note updates list">
+                    <div class="panel-header">
+                        <h3 class="panel-title">Updates Feed (<span id="results-count">0</span>)</h3>
+                        <div class="active-filters-tags" id="active-filters-tags"></div>
+                    </div>
+
+                    <!-- Loader State -->
+                    <div id="feed-loader" class="feed-loader">
+                        <div class="skeleton-card">
+                            <div class="skeleton-header">
+                                <div class="skeleton-badge"></div>
+                                <div class="skeleton-date"></div>
+                            </div>
+                            <div class="skeleton-body"></div>
+                            <div class="skeleton-footer"></div>
+                        </div>
+                        <div class="skeleton-card">
+                            <div class="skeleton-header">
+                                <div class="skeleton-badge"></div>
+                                <div class="skeleton-date"></div>
+                            </div>
+                            <div class="skeleton-body"></div>
+                            <div class="skeleton-footer"></div>
+                        </div>
+                        <div class="skeleton-card">
+                            <div class="skeleton-header">
+                                <div class="skeleton-badge"></div>
+                                <div class="skeleton-date"></div>
+                            </div>
+                            <div class="skeleton-body"></div>
+                            <div class="skeleton-footer"></div>
+                        </div>
+                    </div>
+
+                    <!-- Empty State -->
+                    <div id="feed-empty" class="feed-empty" style="display: none;">
+                        <i data-lucide="search-code" class="empty-icon"></i>
+                        <h4>No updates found</h4>
+                        <p>Try adjusting your search query or filters to find what you are looking for.</p>
+                        <button id="reset-filters-btn" class="btn btn-secondary">Reset Filters</button>
+                    </div>
+
+                    <!-- Feed Items Container -->
+                    <div id="feed-container" class="feed-container"></div>
+                </section>
+
+                <!-- Tweet Composer Column -->
+                <section class="composer-panel" id="composer-panel" aria-label="Tweet Composer">
+                    <!-- Composer Empty State -->
+                    <div id="composer-empty" class="composer-empty-state">
+                        <div class="empty-composer-illustration">
+                            <i data-lucide="twitter" class="empty-tweet-icon"></i>
+                            <div class="ripple-ring"></div>
+                        </div>
+                        <h3>Tweet Composer</h3>
+                        <p>Select any specific update from the feed to compose, preview, and share a tweet about it.</p>
+                    </div>
+
+                    <!-- Composer Active State -->
+                    <div id="composer-active" class="composer-active-state" style="display: none;">
+                        <div class="composer-header">
+                            <div class="composer-title-wrapper">
+                                <i data-lucide="twitter" class="composer-header-icon"></i>
+                                <h3>Compose Tweet</h3>
+                            </div>
+                            <button id="close-composer-btn" class="close-btn" aria-label="Deselect update">
+                                <i data-lucide="x"></i>
+                            </button>
+                        </div>
+
+                        <!-- Info Card on Selected Update -->
+                        <div class="selected-update-info">
+                            <div class="info-top">
+                                <span class="update-badge" id="composer-update-type">Feature</span>
+                                <span class="update-date" id="composer-update-date">June 15, 2026</span>
+                            </div>
+                            <div class="info-body" id="composer-update-preview-text">
+                                Summary of the selected update will appear here.
+                            </div>
+                        </div>
+
+                        <!-- Template Selector -->
+                        <div class="composer-section">
+                            <span class="section-label">Select Style Template</span>
+                            <div class="template-selector">
+                                <button class="btn-template active" data-template="default">
+                                    <span>Standard</span>
+                                </button>
+                                <button class="btn-template" data-template="excited">
+                                    <span>🚀 Hype</span>
+                                </button>
+                                <button class="btn-template" data-template="informative">
+                                    <span>📢 Info</span>
+                                </button>
+                                <button class="btn-template" data-template="short">
+                                    <span>⚡ Short</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Tweet Editor -->
+                        <div class="composer-section">
+                            <span class="section-label">Edit Tweet Text</span>
+                            <div class="textarea-wrapper">
+                                <textarea id="tweet-textarea" rows="6" maxlength="500" placeholder="What's happening?"></textarea>
+                                <div class="textarea-footer">
+                                    <div class="char-count-container">
+                                        <svg class="progress-ring" width="24" height="24">
+                                            <circle class="progress-ring__circle-bg" stroke="#e6e6e6" stroke-width="2" fill="transparent" r="10" cx="12" cy="12"/>
+                                            <circle id="progress-ring-circle" class="progress-ring__circle" stroke="#1da1f2" stroke-width="2.5" fill="transparent" r="10" cx="12" cy="12"/>
+                                        </svg>
+                                        <span id="char-counter" class="char-counter">280</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Real-time Preview -->
+                        <div class="composer-section">
+                            <span class="section-label">Mockup Preview</span>
+                            <div class="tweet-preview-card">
+                                <div class="tweet-author">
+                                    <div class="author-avatar">
+                                        <i data-lucide="user"></i>
+                                    </div>
+                                    <div class="author-details">
+                                        <span class="author-name">Your Name</span>
+                                        <span class="author-handle">@username</span>
+                                    </div>
+                                    <i data-lucide="twitter" class="twitter-card-logo"></i>
+                                </div>
+                                <div class="tweet-preview-body" id="tweet-preview-body-content">
+                                    This is how your tweet will look on Twitter/X.
+                                </div>
+                                <div class="tweet-preview-meta">
+                                    <span id="preview-time-display">10:07 AM · Jun 16, 2026</span> · <span class="platform">X for Web</span>
+                                </div>
+                                <div class="tweet-preview-actions">
+                                    <span><i data-lucide="message-circle"></i> 0</span>
+                                    <span><i data-lucide="repeat"></i> 0</span>
+                                    <span><i data-lucide="heart"></i> 0</span>
+                                    <span><i data-lucide="bookmark"></i> 0</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Footer Actions -->
+                        <div class="composer-actions">
+                            <button id="copy-tweet-btn" class="btn btn-secondary">
+                                <i data-lucide="copy"></i>
+                                <span>Copy Text</span>
+                            </button>
+                            <button id="tweet-btn" class="btn btn-primary btn-tweet-submit">
+                                <i data-lucide="send"></i>
+                                <span>Tweet on X</span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Custom Script -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
